@@ -1,4 +1,4 @@
-var V="trator-v6";
+var V="trator-v8";
 var LOCAL=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png"];
 var CDN="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 self.addEventListener("install",function(e){
@@ -16,6 +16,7 @@ self.addEventListener("activate",function(e){
 });
 self.addEventListener("fetch",function(e){
   if(e.request.method!=="GET")return;
+  if(new URL(e.request.url).pathname.slice(-10)==="/ativos.txt")return;
   e.respondWith(caches.open(V).then(function(c){
     return c.match(e.request,{ignoreSearch:true}).then(function(hit){
       var net=fetch(e.request).then(function(res){
