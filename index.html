@@ -95,17 +95,27 @@ nav button{font-size:13px;padding:10px 2px}
 #vwC{padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));font-size:14px;background:rgba(0,0,0,.85);text-align:center}
 .vnav{position:absolute;top:50%;transform:translateY(-50%);border:0;background:rgba(255,255,255,.22);color:#fff;font-size:28px;width:44px;height:64px;border-radius:8px}
 .vnav.l{left:6px}.vnav.r{right:6px}
+.bd{background:rgba(255,255,255,.3);border-radius:99px;padding:0 6px;font-size:11px;margin-left:2px}
+nav button.on .bd{background:var(--bd)}
+.bd.al{background:var(--ko);color:#fff}
+nav button{font-size:12px}
+.pbn{margin:0 0 8px;padding:8px;border-radius:8px;background:rgba(224,161,0,.15);border:1px solid var(--at);font-size:13px}
+.pbn:empty{display:none}
+.lk.ok{background:var(--ok);color:#fff;border-radius:8px;padding:8px 12px}
+.resf{margin-top:8px;padding:10px;border:1px dashed var(--ok);border-radius:8px}
+details summary{cursor:pointer;margin-top:4px}
 </style>
 </head>
 <body>
 <header>
 <h1>🚜 Checklist do Trator</h1>
-<nav><button id="tN" class="on">Nova inspeção</button><button id="tA">Ativos</button><button id="tH">Histórico (<span id="cnt">0</span>)</button></nav>
+<nav><button id="tN" class="on">Inspeção</button><button id="tA">Ativos</button><button id="tP">Pendências <span class="bd" id="cntP">0</span></button><button id="tH">Histórico <span class="bd" id="cnt">0</span></button></nav>
 </header>
 <main>
 <div id="msg" class="msg"></div>
 <section id="vN"></section>
 <section id="vA" hidden></section>
+<section id="vP" hidden></section>
 <section id="vH" hidden></section>
 </main>
 <div id="det" hidden><div class="dbar"><button id="dX" class="dback">← Voltar</button><span id="dT"></span></div><div id="dB"></div></div>
@@ -118,7 +128,7 @@ var ST={ok:"OK",at:"Atenção",ko:"Problema"};
 var KEY="trator_inspecoes_v1";
 var resp={},fotos={},anx={},memo=[],db=null,MAXB=62914560;
 function load(){return memo}
-var ativos=[],FA="",EDIT=null,NSEM;
+var ativos=[],FA="",EDIT=null,NSEM,pends=null,PF="",PE="pend",RES=null,LASTRES="",PU=[];
 var TIPOS=["Trator","Colheitadeira","Pulverizador","Caminhão","Implemento","Outro"];
 function saveAt(l){ativos=l;if(!db){show("Armazenamento indisponível neste navegador.");return}try{db.transaction("s","readwrite").objectStore("s").put(l,"ativos")}catch(e){show("Não foi possível gravar os ativos.")}}
 function ativo(id){return ativos.filter(function(a){return a.id===id})[0]}
@@ -127,7 +137,7 @@ function cmp(a,b){return a.codigo.localeCompare(b.codigo,"pt-BR",{numeric:true})
 function fdata(s){s=(s||"").replace("T"," ").split(" ");return s[0].split("-").reverse().join("/")+(s[1]?" "+s[1]:"")}
 function ultimo(a){var l=insDe(a);return l.length?l.slice().sort(function(x,y){return(y.dataHora||"")<(x.dataHora||"")?-1:1})[0]:null}
 function selAtivoHtml(sel){return'<option value="">Selecione o ativo</option>'+ativos.slice().sort(cmp).map(function(a){return'<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+esc(a.codigo)+(a.desc?' - '+esc(a.desc):'')+'</option>'}).join("")}
-function hint(){var s=$("ativo"),e=$("ahint");if(!s||!e)return;var a=ativo(s.value);if(!a){e.textContent="";return}var u=ultimo(a);e.textContent=u?"Última inspeção: "+fdata(u.dataHora)+(u.horimetro?" · "+u.horimetro+" h":""):"Primeira inspeção deste ativo."}
+function hint(){var s=$("ativo"),e=$("ahint");if(!s||!e)return;var a=ativo(s.value);if(!a){e.textContent="";pendUi();return}var u=ultimo(a);e.textContent=u?"Última inspeção: "+fdata(u.dataHora)+(u.horimetro?" · "+u.horimetro+" h":""):"Primeira inspeção deste ativo.";pendUi()}
 function refreshSel(){var s=$("ativo");if(!s)return;var v=s.value;s.innerHTML=selAtivoHtml(v);hint()}
 function save(l){memo=l;if(!db){show("Armazenamento indisponível neste navegador.");return}try{var t=db.transaction("s","readwrite");t.objectStore("s").put(l,"all");t.onerror=function(){show("Não foi possível gravar no aparelho.")}}catch(e){show("Não foi possível gravar no aparelho.")}}
 function nomePdf(r){var d=(r.dataHora||"").slice(0,10).split("-").reverse().join("-"),t=String(r.trator).replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"Trator";return t+"_"+d+".pdf"}
@@ -151,11 +161,12 @@ var n={ok:0,at:0,ko:0};r.itens.forEach(function(x){n[x.status]++});
 y+=2;d.setFont("helvetica","bold");d.text("Resumo:  OK "+n.ok+"   Atenção "+n.at+"   Problema "+n.ko,M,y);y+=4;d.setDrawColor(200,200,200);d.line(M,y,196,y);y+=7;
 r.itens.forEach(function(x,i){
 var ob=x.obs?d.splitTextToSize("Obs.: "+x.obs,170):[],ex=P[i].ex,im=P[i].imgs;
-nova(10+ob.length*5+ex.length*4.5);
+var pp=x.pendId?pends.filter(function(q){return q.id===x.pendId})[0]:null,pt=pp?(pp.estado==="pendente"?"Pendência: ABERTA desde "+fdata(pp.abertaEm).slice(0,10):"Pendência: RESOLVIDA em "+fdata(pp.resolvidoEm).slice(0,10)+" por "+pp.resolvidoPor):"";nova(10+ob.length*5+ex.length*4.5+(pt?5:0));
 d.setFont("helvetica","bold");d.setFontSize(10.5);d.setTextColor(20,20,20);d.text((i+1)+". "+x.item,M,y);
 d.setTextColor(C[x.status][0],C[x.status][1],C[x.status][2]);d.text(ST[x.status],196,y,{align:"right"});y+=5;
 if(ob.length){d.setFont("helvetica","normal");d.setFontSize(9.5);d.setTextColor(80,80,80);d.text(ob,M+4,y);y+=ob.length*4.5}
 if(ex.length){d.setFont("helvetica","normal");d.setFontSize(9);d.setTextColor(60,60,60);ex.forEach(function(t){d.text("Anexo: "+t,M+4,y);y+=4.5})}
+if(pt){d.setFont("helvetica","bold");d.setFontSize(9);if(pp.estado==="pendente")d.setTextColor(198,40,40);else d.setTextColor(46,125,50);d.text(pt,M+4,y);y+=5}
 im.forEach(function(m){var w=Math.min(70,52*m[1]/m[2]),h=w*m[2]/m[1];nova(h+3);d.addImage(m[0],"JPEG",M+4,y,w,h);y+=h+2});
 y+=2;d.setDrawColor(230,230,230);d.line(M,y,196,y);y+=5});
 if(r.obsGeral){var og=d.splitTextToSize(r.obsGeral,180);nova(10+og.length*5);d.setFont("helvetica","bold");d.setFontSize(10.5);d.setTextColor(20,20,20);d.text("Observações gerais",M,y);y+=5;d.setFont("helvetica","normal");d.setFontSize(9.5);d.text(og,M,y)}
@@ -224,10 +235,10 @@ function agora(){var d=new Date(),p=function(n){return String(n).padStart(2,"0")
 function renderN(){
 if(!ativos.length){NSEM=true;document.getElementById("vN").innerHTML='<div class="card"><div class="t">Nenhum ativo cadastrado</div><div class="sm">Cadastre o equipamento antes de fazer a inspeção.</div><button class="big" id="goA">Cadastrar ativo</button></div>';document.getElementById("goA").onclick=function(){tab("A")};return}
 NSEM=false;
-var h='<div class="card"><label>Ativo (equipamento)</label><select id="ativo">'+selAtivoHtml("")+'</select><div class="sm" id="ahint" style="margin-top:4px"></div><label>Operador</label><input id="op"><label>Horímetro (h)</label><input id="hor" type="number" inputmode="decimal"><label>Data e hora</label><input id="dt" type="datetime-local" value="'+agora()+'"></div>';
+var h='<div class="card"><label>Ativo (equipamento)</label><select id="ativo">'+selAtivoHtml("")+'</select><div class="sm" id="ahint" style="margin-top:4px"></div><label>Operador</label><input id="op"><label>Horímetro (h)</label><input id="hor" type="number" inputmode="decimal"><label>Data e hora</label><input id="dt" type="datetime-local" value="'+agora()+'"></div><div id="pa"></div>';
 h+='<p class="prog" id="prog"></p>';
 ITENS.forEach(function(n,i){
-h+='<div class="card"><div class="t">'+(i+1)+'. '+esc(n)+'</div><div class="opts" data-i="'+i+'"><button class="ok" data-v="ok">✔ OK</button><button class="at" data-v="at">⚠ Atenção</button><button class="ko" data-v="ko">✖ Problema</button></div><input class="note" id="n'+i+'" placeholder="Observação (opcional)"><div class="pbs"><button type="button" class="pb" data-c="'+i+'">📷 Tirar foto</button><button type="button" class="pb" data-a="'+i+'">📎 Anexar arquivo</button></div><input type="file" accept="image/*" capture="environment" class="pf" data-i="'+i+'" hidden><input type="file" multiple accept="image/*,video/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" class="pf2" data-i="'+i+'" hidden><div id="th'+i+'"></div></div>'});
+h+='<div class="card"><div class="t">'+(i+1)+'. '+esc(n)+'</div><div class="pbn" id="pb'+i+'"></div><div class="opts" data-i="'+i+'"><button class="ok" data-v="ok">✔ OK</button><button class="at" data-v="at">⚠ Atenção</button><button class="ko" data-v="ko">✖ Problema</button></div><input class="note" id="n'+i+'" placeholder="Observação (opcional)"><div class="pbs"><button type="button" class="pb" data-c="'+i+'">📷 Tirar foto</button><button type="button" class="pb" data-a="'+i+'">📎 Anexar arquivo</button></div><input type="file" accept="image/*" capture="environment" class="pf" data-i="'+i+'" hidden><input type="file" multiple accept="image/*,video/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" class="pf2" data-i="'+i+'" hidden><div id="th'+i+'"></div></div>'});
 h+='<div class="card"><label>Observações gerais</label><textarea id="obs" rows="3"></textarea></div><button class="big" id="sv">Salvar inspeção no aparelho</button>';
 document.getElementById("vN").innerHTML=h;
 resp={};anx={};upd();
@@ -243,7 +254,7 @@ var itens=ITENS.map(function(n,i){return{item:n,status:resp[i],obs:document.getE
 var blobs=[];Object.keys(anx).forEach(function(k){anx[k].forEach(function(a){blobs.push(a)})});
 var rec={id:Date.now().toString(36),ativoId:at.id,trator:at.codigo,ativoDesc:at.desc||"",tipo:at.tipo||"",operador:op,horimetro:document.getElementById("hor").value,dataHora:document.getElementById("dt").value,itens:itens,obsGeral:document.getElementById("obs").value.trim(),sincronizado:false};
 $("sv").disabled=true;show("Salvando…");
-Promise.all(blobs.map(function(a){return putAnx(a.id,a.blob)})).then(function(){var l=load();l.unshift(rec);save(l);Object.keys(anx).forEach(function(k){anx[k].forEach(function(a){if(a.url)URL.revokeObjectURL(a.url)})});show("Inspeção salva no aparelho ✔");renderN();renderH();window.scrollTo(0,0);baixarPdf(rec)},function(){$("sv").disabled=false;delAnx(blobs.map(function(a){return a.id}));show("Não foi possível guardar os anexos. O armazenamento pode estar cheio.")})}
+Promise.all(blobs.map(function(a){return putAnx(a.id,a.blob)})).then(function(){aplicarInsp(rec,pends);savePend();var l=load();l.unshift(rec);save(l);updBadges();Object.keys(anx).forEach(function(k){anx[k].forEach(function(a){if(a.url)URL.revokeObjectURL(a.url)})});show("Inspeção salva no aparelho ✔");renderN();renderH();window.scrollTo(0,0);baixarPdf(rec)},function(){$("sv").disabled=false;delAnx(blobs.map(function(a){return a.id}));show("Não foi possível guardar os anexos. O armazenamento pode estar cheio.")})}
 function resumoAtivo(a,l){
 var cont={};l.forEach(function(r){r.itens.forEach(function(x){if(x.status!=="ok"){var o=cont[x.item]||(cont[x.item]={at:0,ko:0});o[x.status]++}})});
 var top=Object.keys(cont).sort(function(p,q){return(cont[q].at+cont[q].ko)-(cont[p].at+cont[p].ko)}).slice(0,3),u=l[0];
@@ -253,18 +264,18 @@ var all=load(),l=all.filter(function(r){return!FA||r.ativoId===FA}).sort(functio
 document.getElementById("cnt").textContent=all.length;
 var h='<label>Filtrar por ativo</label><select id="fa"><option value="">Todos os ativos</option>'+ativos.slice().sort(cmp).map(function(a){return'<option value="'+a.id+'"'+(a.id===FA?' selected':'')+'>'+esc(a.codigo)+(a.desc?' - '+esc(a.desc):'')+'</option>'}).join("")+'</select>';
 var fa=ativo(FA);if(fa)h+=resumoAtivo(fa,l);
-h+='<p class="sm" style="margin-top:10px">'+l.length+' inspeção(ões) · '+pl.length+' pendente(s) de envio</p>';
-if(pl.length)h+='<button class="big" id="wp">💬 Compartilhar pendentes no WhatsApp</button>';
+h+='<p class="sm" style="margin-top:10px">'+l.length+' inspeção(ões) · '+pl.length+' não enviada(s)</p>';
+if(pl.length)h+='<button class="big" id="wp">💬 Compartilhar não enviadas no WhatsApp</button>';
 if(!l.length)h+='<div class="card sm">Nenhuma inspeção salva ainda.</div>';
 l.forEach(function(r){
 var pr=r.itens.filter(function(x){return x.status!=="ok"});
-h+='<div class="card"><div class="row"><b>'+esc(r.trator)+(r.ativoDesc?' <span class="sm">· '+esc(r.ativoDesc)+'</span>':'')+'</b><span class="tag '+(r.sincronizado?"sent":"pend")+'">'+(r.sincronizado?"Enviada":"Pendente")+'</span></div><div class="sm">'+esc(fdata(r.dataHora))+' · '+esc(r.operador)+(r.horimetro?' · '+esc(r.horimetro)+' h':'')+'</div>';
-h+=pr.length?'<ul>'+pr.map(function(x){return'<li><b>'+ST[x.status]+':</b> '+esc(x.item)+(x.obs?' — '+esc(x.obs):'')}).join("")+'</ul>':'<div class="sm" style="margin-top:6px">Todos os itens OK</div>';
+h+='<div class="card"><div class="row"><b>'+esc(r.trator)+(r.ativoDesc?' <span class="sm">· '+esc(r.ativoDesc)+'</span>':'')+'</b><span class="tag '+(r.sincronizado?"sent":"pend")+'">'+(r.sincronizado?"Enviada":"Não enviada")+'</span></div><div class="sm">'+esc(fdata(r.dataHora))+' · '+esc(r.operador)+(r.horimetro?' · '+esc(r.horimetro)+' h':'')+'</div>';
+h+=pr.length?'<ul>'+pr.map(function(x){return'<li><b>'+ST[x.status]+':</b> '+esc(x.item)+(x.obs?' — '+esc(x.obs):'')+pendTag(x)}).join("")+'</ul>':'<div class="sm" style="margin-top:6px">Todos os itens OK</div>';
 h+=anxLinha(r);h+='<div class="rw" style="margin-top:6px"><button class="lk" data-v="'+r.id+'">🔍 Detalhes</button><button class="pdf" data-p="'+r.id+'">📄 Baixar PDF</button><button class="wa" data-w="'+r.id+'">💬 WhatsApp</button><button class="del" data-d="'+r.id+'">Excluir</button></div></div>'});
 var v=document.getElementById("vH");v.innerHTML=h;
 $("fa").onchange=function(){FA=this.value;renderH()};
 v.querySelectorAll("[data-v]").forEach(function(b){b.onclick=function(){abrirDet(b.dataset.v)}});
-v.querySelectorAll(".del").forEach(function(b){b.onclick=function(){if(confirm("Excluir esta inspeção?")){var rr=load().filter(function(r){return r.id===b.dataset.d})[0];if(rr){var ids=[];rr.itens.forEach(function(x){(x.anexos||[]).forEach(function(a){ids.push(a.id)})});delAnx(ids)}save(load().filter(function(r){return r.id!==b.dataset.d}));renderH()}}});
+v.querySelectorAll(".del").forEach(function(b){b.onclick=function(){if(confirm("Excluir esta inspeção?")){var rr=load().filter(function(r){return r.id===b.dataset.d})[0];if(rr){var ids=[];rr.itens.forEach(function(x){(x.anexos||[]).forEach(function(a){ids.push(a.id)})});delAnx(ids)}save(load().filter(function(r){return r.id!==b.dataset.d}));removerInspPend(b.dataset.d);renderH()}}});
 v.querySelectorAll(".pdf").forEach(function(b){b.onclick=function(){var r=load().filter(function(x){return x.id===b.dataset.p})[0];if(r)baixarPdf(r)}});
 (function w(p,k){if(k>=p.length)return;arquivoPdf(p[k]).then(function(){w(p,k+1)},function(){})})(pl.slice(0,5),0);
 var wp=document.getElementById("wp");if(wp)wp.onclick=function(){compartilhar(pl)};
@@ -282,28 +293,30 @@ DU.forEach(function(u){URL.revokeObjectURL(u)});DU=[];
 var n={ok:0,at:0,ko:0};r.itens.forEach(function(x){n[x.status]++});
 var L=mediaList(r);
 $("dT").textContent=r.trator+" · "+fdata(r.dataHora);
-var h='<div class="card"><div class="row"><b style="font-size:18px">'+esc(r.trator)+'</b><span class="tag '+(r.sincronizado?"sent":"pend")+'">'+(r.sincronizado?"Enviada":"Pendente")+'</span></div>'+(r.ativoDesc?'<div>'+esc(r.ativoDesc)+'</div>':'')+(at&&at.serie?'<div class="sm">Série: '+esc(at.serie)+'</div>':'')+'<div class="sm" style="margin-top:6px">'+esc(fdata(r.dataHora))+' · Operador: '+esc(r.operador)+(r.horimetro?' · '+esc(r.horimetro)+' h':'')+'</div><div style="margin-top:8px"><span class="tag" style="background:var(--ok)">OK '+n.ok+'</span> <span class="tag" style="background:var(--at);color:#000">Atenção '+n.at+'</span> <span class="tag" style="background:var(--ko)">Problema '+n.ko+'</span></div>'+(L.length?'<div class="sm" style="margin-top:6px">📎 '+L.length+' anexo(s)</div>':'')+(ant?'<div class="sm">Inspeção anterior deste ativo: '+esc(fdata(ant.dataHora))+'</div>':'')+(r.obsGeral?'<div style="margin-top:8px"><b>Observações gerais:</b><br>'+esc(r.obsGeral)+'</div>':'')+'</div>';
+var h='<div class="card"><div class="row"><b style="font-size:18px">'+esc(r.trator)+'</b><span class="tag '+(r.sincronizado?"sent":"pend")+'">'+(r.sincronizado?"Enviada":"Não enviada")+'</span></div>'+(r.ativoDesc?'<div>'+esc(r.ativoDesc)+'</div>':'')+(at&&at.serie?'<div class="sm">Série: '+esc(at.serie)+'</div>':'')+'<div class="sm" style="margin-top:6px">'+esc(fdata(r.dataHora))+' · Operador: '+esc(r.operador)+(r.horimetro?' · '+esc(r.horimetro)+' h':'')+'</div><div style="margin-top:8px"><span class="tag" style="background:var(--ok)">OK '+n.ok+'</span> <span class="tag" style="background:var(--at);color:#000">Atenção '+n.at+'</span> <span class="tag" style="background:var(--ko)">Problema '+n.ko+'</span></div>'+(L.length?'<div class="sm" style="margin-top:6px">📎 '+L.length+' anexo(s)</div>':'')+(ant?'<div class="sm">Inspeção anterior deste ativo: '+esc(fdata(ant.dataHora))+'</div>':'')+(r.obsGeral?'<div style="margin-top:8px"><b>Observações gerais:</b><br>'+esc(r.obsGeral)+'</div>':'')+'</div>';
 h+='<div class="chips"><button class="chip'+(DF?'':' on')+'" data-f="0">Todos os itens</button><button class="chip'+(DF?' on':'')+'" data-f="1">Só ocorrências</button></div>';
 r.itens.forEach(function(x,i){
 if(DF&&x.status==="ok")return;
-var mm=L.filter(function(z){return z.n===i});
+var mm=L.filter(function(z){return z.n===i}),pp=x.pendId?pends.filter(function(q){return q.id===x.pendId})[0]:null;
 h+='<div class="card it '+x.status+'"><div class="row"><b>'+(i+1)+'. '+esc(x.item)+'</b><span class="tag" style="background:var(--'+x.status+')'+(x.status==="at"?';color:#000':'')+'">'+ST[x.status]+'</span></div>'+(x.obs?'<div style="margin-top:6px">'+esc(x.obs)+'</div>':'')+(ant&&ant.itens[i]&&ant.itens[i].status!=="ok"&&x.status!=="ok"?'<div class="sm" style="color:var(--ko);margin-top:6px">↻ Também estava com '+ST[ant.itens[i].status].toLowerCase()+' na inspeção de '+esc(fdata(ant.dataHora).slice(0,10))+'</div>':'');
 if(mm.length)h+='<div class="md">'+mm.map(function(z){var img=(z.tipo||"").indexOf("image/")===0;return'<button class="mi" data-m="'+L.indexOf(z)+'" aria-label="Abrir '+esc(z.nome)+'">'+(img?'<img alt="" '+(z.src?'src="'+z.src+'"':'data-aid="'+z.id+'"')+'>':'<span class="ico">'+((z.tipo||"").indexOf("video/")===0?"🎬":"📄")+'</span><span class="nm">'+esc(z.nome)+'</span>')+'</button>'}).join("")+'</div>';
+h+=(pp?'<div style="margin-top:6px">'+estTag(pp)+(pp.estado==="resolvido"?' <span class="sm">'+esc(fdata(pp.resolvidoEm))+' por '+esc(pp.resolvidoPor)+'</span>':' <button class="lk ok" data-rs="'+pp.id+'">✔ Resolver</button>')+(x.status==="ok"&&pp.estado==="pendente"?'<div class="sm">Verificado OK nesta inspeção, mas a pendência continua aberta.</div>':'')+'</div>':'');
 h+='</div>'});
 if(DF&&!n.at&&!n.ko)h+='<div class="card sm">Nenhuma ocorrência nesta inspeção.</div>';
 h+='<div class="rw" style="margin:12px 0"><button class="lk" id="dPdf">📄 Baixar PDF</button><button class="lk" id="dWa">💬 WhatsApp</button></div>';
 var B=$("dB");B.innerHTML=h;$("det").scrollTop=st;
 B.querySelectorAll("[data-f]").forEach(function(b){b.onclick=function(){DF=b.dataset.f==="1";renderDet()}});
+B.querySelectorAll("[data-rs]").forEach(function(b){b.onclick=function(){var p=pends.filter(function(q){return q.id===b.dataset.rs})[0];if(!p)return;fechaDet();RES=p.id;PF=p.ativoId;PE="pend";tab("P")}});
 B.querySelectorAll("[data-m]").forEach(function(b){b.onclick=function(){abrirVw(L,+b.dataset.m)}});
 $("dPdf").onclick=function(){baixarPdf(r)};$("dWa").onclick=function(){compartilhar([r])};
 B.querySelectorAll("img[data-aid]").forEach(function(im){getAnx(im.dataset.aid).then(function(b){if(b&&DET===r&&im.isConnected){var u=URL.createObjectURL(b);DU.push(u);im.src=u}})})}
 function abrirVw(L,i){VW.l=L;VW.r=DET;$("vw").hidden=false;pushO("vw");showVw(i)}
 function limpaVw(){var vd=$("vwS").querySelector("video");if(vd)vd.pause();if(VW.url){URL.revokeObjectURL(VW.url);VW.url=""}VW.blob=null}
 function fechaVw(pop){limpaVw();$("vwS").innerHTML="";$("vw").hidden=true;if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen();if(!pop)popO()}
-function showVw(i){var L=VW.l;if(i<0||i>=L.length)return;limpaVw();VW.i=i;var a=L[i],S=$("vwS"),it=VW.r.itens[a.n];
+function showVw(i){var L=VW.l;if(i<0||i>=L.length)return;limpaVw();VW.i=i;var a=L[i],S=$("vwS"),it=a.cap?null:VW.r.itens[a.n];
 S.innerHTML='<div class="doc">Carregando…</div>';
 $("vwT").textContent=a.nome;
-$("vwC").textContent="Item "+(a.n+1)+" — "+it.item+" · "+ST[it.status]+" · "+(i+1)+"/"+L.length;
+$("vwC").textContent=a.cap?a.cap+" · "+(i+1)+"/"+L.length:"Item "+(a.n+1)+" — "+it.item+" · "+ST[it.status]+" · "+(i+1)+"/"+L.length;
 $("vwP").hidden=i===0;$("vwNx").hidden=i===L.length-1;
 (a.src?fetch(a.src).then(function(x){return x.blob()}):getAnx(a.id)).then(function(b){
 if(VW.i!==i||VW.l!==L||$("vw").hidden)return;
@@ -351,6 +364,55 @@ saveAt(lista);
 if(mud.length){save(load().map(function(r){if(upd[r.ativoId]){var a=ativo(r.ativoId);r.ativoDesc=a.desc;r.tipo=a.tipo}return r}));PDFC={}}
 show(novos.length+" novo(s), "+mud.length+" atualizado(s) ✔");renderA()}
 function baixaModelo(){var t="\uFEFF# Modelo de importação de ativos\r\n# Um ativo por linha, campos separados por ponto e vírgula (;)\r\n# Ordem: Código; Descrição; Tipo; Série\r\n# Tipos: Trator, Colheitadeira, Pulverizador, Caminhão, Implemento, Outro\r\n# Só o código é obrigatório. Linhas iniciadas por # são ignoradas.\r\nTR-01;Massey 4291;Trator;MF4291-001\r\nTR-02;John Deere 5078;Trator;\r\nCO-01;Colheitadeira Case 7130;Colheitadeira;\r\n";var u=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="ativos-modelo.txt";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
+function savePend(){if(!db)return;try{db.transaction("s","readwrite").objectStore("s").put(pends,"pend")}catch(e){show("Não foi possível gravar as pendências.")}}
+function updBadges(){var n=(pends||[]).filter(function(p){return p.estado==="pendente"}).length,e=$("cntP");e.textContent=n;e.classList.toggle("al",n>0)}
+function aplicarInsp(rec,P){rec.itens.forEach(function(x,i){
+var ab=P.filter(function(p){return p.ativoId===rec.ativoId&&p.item===i&&p.estado==="pendente"})[0];
+var oc={inspId:rec.id,dataHora:rec.dataHora,status:x.status,obs:x.obs||"",operador:rec.operador};
+if(x.status==="ok"){if(ab){ab.ocorrencias.push(oc);x.pendId=ab.id}return}
+if(ab){ab.ocorrencias.push(oc);ab.status=x.status;x.pendId=ab.id;return}
+var reinc=P.some(function(p){return p.ativoId===rec.ativoId&&p.item===i&&p.estado==="resolvido"});
+var np={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ativoId:rec.ativoId,codigo:rec.trator,item:i,itemNome:x.item,status:x.status,estado:"pendente",abertaEm:rec.dataHora,inspId:rec.id,operador:rec.operador,obs:x.obs||"",reincidente:reinc,ocorrencias:[oc]};
+P.push(np);x.pendId=np.id})}
+function removerInspPend(id){var ids=[];pends=pends.filter(function(p){p.ocorrencias=p.ocorrencias.filter(function(o){return o.inspId!==id});var f=p.ocorrencias.filter(function(o){return o.status==="at"||o.status==="ko"});if(!f.length){(p.resAnexos||[]).forEach(function(a){ids.push(a.id)});return false}if(p.inspId===id){p.inspId=f[0].inspId;p.abertaEm=f[0].dataHora;p.operador=f[0].operador;p.obs=f[0].obs}p.status=f[f.length-1].status;return true});delAnx(ids);savePend();updBadges()}
+function estTag(p){return p.estado==="pendente"?'<span class="tag" style="background:var(--at);color:#000">PENDENTE</span>':'<span class="tag" style="background:var(--ok)">RESOLVIDO</span>'}
+function pendTag(x){var p=x.pendId?(pends||[]).filter(function(q){return q.id===x.pendId})[0]:null;return p?' — <b style="color:'+(p.estado==="pendente"?"var(--ko)":"var(--ok)")+'">'+(p.estado==="pendente"?"Pendente":"Resolvido")+'</b>':''}
+function pendUi(){var s=$("ativo");if(!s||!$("pa"))return;var a=ativo(s.value),ab=a?pends.filter(function(p){return p.ativoId===a.id&&p.estado==="pendente"}):[];
+$("pa").innerHTML=ab.length?'<div class="card" style="border-color:var(--at)"><div class="t">⚠ '+ab.length+' pendência(s) aberta(s) neste ativo</div><ul>'+ab.map(function(p){return'<li><b>'+esc(p.itemNome)+'</b> — '+ST[p.status]+', desde '+esc(fdata(p.abertaEm).slice(0,10))+(p.obs?' ('+esc(p.obs)+')':'')+'</li>'}).join("")+'</ul><div class="sm">Continuam abertas até serem resolvidas na aba Pendências.</div></div>':'';
+ITENS.forEach(function(_,i){var e=$("pb"+i);if(!e)return;var p=ab.filter(function(x){return x.item===i})[0];e.innerHTML=p?'⚠ <b>Pendente</b> desde '+esc(fdata(p.abertaEm).slice(0,10))+(p.obs?' — '+esc(p.obs):'')+' · '+esc(p.operador||""):''})}
+function diasAb(p){var d=Math.floor((Date.now()-new Date(p.abertaEm).getTime())/864e5);return d<=0?"hoje":"há "+d+" dia(s)"}
+function renderP(){
+PU.forEach(function(u){URL.revokeObjectURL(u)});PU=[];
+var base=pends.filter(function(p){return!PF||p.ativoId===PF}),np=base.filter(function(p){return p.estado==="pendente"}).length,nr=base.length-np;
+var l=base.filter(function(p){return PE==="todas"||(PE==="pend"?p.estado==="pendente":p.estado==="resolvido")}).sort(function(a,b){if(a.estado!==b.estado)return a.estado==="pendente"?-1:1;if(a.estado==="pendente"){if(a.status!==b.status)return a.status==="ko"?-1:1;return(a.abertaEm||"")<(b.abertaEm||"")?-1:1}return(b.resolvidoEm||"")<(a.resolvidoEm||"")?-1:1});
+var h='<label>Filtrar por ativo</label><select id="pfa"><option value="">Todos os ativos</option>'+ativos.slice().sort(cmp).map(function(a){return'<option value="'+a.id+'"'+(a.id===PF?' selected':'')+'>'+esc(a.codigo)+(a.desc?' - '+esc(a.desc):'')+'</option>'}).join("")+'</select><div class="chips" style="margin-top:10px"><button class="chip'+(PE==="pend"?' on':'')+'" data-pe="pend">Pendentes ('+np+')</button><button class="chip'+(PE==="res"?' on':'')+'" data-pe="res">Resolvidas ('+nr+')</button><button class="chip'+(PE==="todas"?' on':'')+'" data-pe="todas">Todas</button></div>';
+if(!l.length)h+='<div class="card sm">'+(PE==="pend"?"Nenhuma pendência aberta. 👍":"Nada para mostrar aqui.")+'</div>';
+l.forEach(function(p){
+var a=ativo(p.ativoId),cod=a?a.codigo:p.codigo,ds=a&&a.desc?' · '+a.desc:'',nv=p.ocorrencias.filter(function(o){return!o.tipo}).length;
+h+='<div class="card it '+(p.estado==="resolvido"?"ok":p.status)+'"><div class="row"><b>'+esc(cod)+'<span class="sm">'+esc(ds)+'</span></b>'+estTag(p)+'</div><div style="margin-top:6px"><b>'+esc(p.itemNome)+'</b> <span class="tag" style="background:var(--'+p.status+')'+(p.status==="at"?';color:#000':'')+'">'+ST[p.status]+'</span>'+(p.reincidente?' <span class="tag" style="background:#6a1b9a">↻ Reincidência</span>':'')+'</div>'+(p.obs?'<div style="margin-top:4px">'+esc(p.obs)+'</div>':'')+'<div class="sm" style="margin-top:4px">Aberta em '+esc(fdata(p.abertaEm))+' por '+esc(p.operador||"-")+(p.estado==="pendente"?' · '+diasAb(p):'')+' · verificada em '+nv+' inspeção(ões)</div>';
+if(p.estado==="resolvido"){h+='<div style="margin-top:6px">✔ <b>Resolvido</b> em '+esc(fdata(p.resolvidoEm))+' por '+esc(p.resolvidoPor)+(p.resolucaoObs?' — '+esc(p.resolucaoObs):'')+'</div>';
+if((p.resAnexos||[]).length)h+='<div class="md">'+p.resAnexos.map(function(z,k){var img=(z.tipo||"").indexOf("image/")===0;return'<button class="mi" data-ra="'+p.id+':'+k+'" aria-label="Abrir '+esc(z.nome)+'">'+(img?'<img alt="" data-aid="'+z.id+'">':'<span class="ico">'+((z.tipo||"").indexOf("video/")===0?"🎬":"📄")+'</span><span class="nm">'+esc(z.nome)+'</span>')+'</button>'}).join("")+'</div>'}
+h+='<details><summary class="sm">Histórico ('+p.ocorrencias.length+')</summary><ul>'+p.ocorrencias.slice().sort(function(x,y){return(x.dataHora||"")<(y.dataHora||"")?-1:1}).map(function(o){return'<li>'+esc(fdata(o.dataHora))+' — '+(o.tipo==="evento"?esc(o.texto):(o.status==="ok"?"Verificado OK, pendência segue aberta":ST[o.status])+(o.obs?': '+esc(o.obs):'')+(o.operador?' ('+esc(o.operador)+')':''))+'</li>'}).join("")+'</ul></details>';
+if(RES===p.id&&p.estado==="pendente"){var key="r"+p.id;h+='<div class="resf"><label>Resolvido por *</label><input id="rpor" value="'+esc(LASTRES)+'"><label>Data e hora</label><input id="rdt" type="datetime-local" value="'+agora()+'"><label>O que foi feito (opcional)</label><textarea id="robs" rows="2"></textarea><div class="pbs"><button type="button" class="pb" data-c="'+key+'">📷 Tirar foto</button><button type="button" class="pb" data-a="'+key+'">📎 Anexar arquivo</button></div><input type="file" accept="image/*" capture="environment" class="pf" data-i="'+key+'" hidden><input type="file" multiple accept="image/*,video/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" class="pf2" data-i="'+key+'" hidden><div id="th'+key+'"></div><div class="rw" style="margin-top:8px"><button class="big" id="rok" style="flex:1">Confirmar resolução</button><button class="big sec" id="rcn" style="flex:1">Cancelar</button></div></div>'}
+else{h+='<div class="rw" style="margin-top:8px">'+(p.estado==="pendente"?'<button class="lk ok" data-res="'+p.id+'">✔ Marcar como resolvido</button>':'<button class="lk" data-reab="'+p.id+'">↩ Reabrir</button>')+'<button class="lk" data-orig="'+p.inspId+'">🔍 Inspeção de origem</button></div>'}
+h+='</div>'});
+var v=$("vP");v.innerHTML=h;
+$("pfa").onchange=function(){PF=this.value;RES=null;renderP()};
+v.querySelectorAll("[data-pe]").forEach(function(b){b.onclick=function(){PE=b.dataset.pe;renderP()}});
+v.querySelectorAll("[data-res]").forEach(function(b){b.onclick=function(){RES=b.dataset.res;renderP();var f=$("rpor");if(f)f.scrollIntoView({block:"center"})}});
+v.querySelectorAll("[data-reab]").forEach(function(b){b.onclick=function(){reabrir(b.dataset.reab)}});
+v.querySelectorAll("[data-orig]").forEach(function(b){b.onclick=function(){if(load().some(function(r){return r.id===b.dataset.orig}))abrirDet(b.dataset.orig);else show("A inspeção de origem não está mais no histórico.")}});
+v.querySelectorAll("[data-ra]").forEach(function(b){b.onclick=function(){var q=b.dataset.ra.split(":"),p=pends.filter(function(x){return x.id===q[0]})[0];if(!p)return;abrirVw(p.resAnexos.map(function(z){return{n:-1,id:z.id,nome:z.nome,tipo:z.tipo,tam:z.tam,cap:"Resolução — "+p.itemNome}}),+q[1])}});
+if($("rok")){$("rok").onclick=function(){resolver(RES)};$("rcn").onclick=function(){(anx["r"+RES]||[]).forEach(function(a){if(a.url)URL.revokeObjectURL(a.url)});delete anx["r"+RES];RES=null;renderP()};thumb("r"+RES)}
+v.querySelectorAll("img[data-aid]").forEach(function(im){getAnx(im.dataset.aid).then(function(b){if(b&&im.isConnected){var u=URL.createObjectURL(b);PU.push(u);im.src=u}})})}
+function resolver(id){var p=pends.filter(function(x){return x.id===id})[0],nm=$("rpor").value.trim(),dt=$("rdt").value||agora(),ob=$("robs").value.trim(),key="r"+id,bl=anx[key]||[];
+if(!p)return;if(!nm){show("Informe quem resolveu.");return}
+$("rok").disabled=true;
+Promise.all(bl.map(function(a){return putAnx(a.id,a.blob)})).then(function(){p.estado="resolvido";p.resolvidoEm=dt;p.resolvidoPor=nm;p.resolucaoObs=ob;p.resAnexos=bl.map(function(a){return{id:a.id,nome:a.nome,tipo:a.tipo,tam:a.tam}});p.ocorrencias.push({tipo:"evento",dataHora:dt,texto:"Resolvida por "+nm+(ob?": "+ob:"")});LASTRES=nm;bl.forEach(function(a){if(a.url)URL.revokeObjectURL(a.url)});delete anx[key];RES=null;savePend();PDFC={};updBadges();show("Pendência resolvida ✔");renderP()},function(){$("rok").disabled=false;delAnx(bl.map(function(a){return a.id}));show("Não foi possível guardar os anexos. O armazenamento pode estar cheio.")})}
+function reabrir(id){var p=pends.filter(function(x){return x.id===id})[0];if(!p||!confirm("Reabrir esta pendência?"))return;delAnx((p.resAnexos||[]).map(function(a){return a.id}));p.estado="pendente";p.resAnexos=[];p.ocorrencias.push({tipo:"evento",dataHora:agora(),texto:"Reaberta"});delete p.resolvidoEm;delete p.resolvidoPor;delete p.resolucaoObs;savePend();PDFC={};updBadges();renderP()}
+var vp=$("vP");
+vp.addEventListener("change",function(e){var t=e.target;if(!(t.classList.contains("pf")||t.classList.contains("pf2")))return;var i=t.dataset.i,fs=Array.prototype.slice.call(t.files);t.value="";addFiles(i,fs)});
+vp.addEventListener("click",function(e){var p=e.target.closest(".pb");if(p){if(p.dataset.a!==undefined){vp.querySelector('.pf2[data-i="'+p.dataset.a+'"]').click();return}var i=p.dataset.c;abrirCam(i,vp.querySelector('.pf[data-i="'+i+'"]'));return}var b=e.target.closest(".rm");if(b){var a=anx[b.dataset.i].splice(+b.dataset.k,1)[0];if(a&&a.url)URL.revokeObjectURL(a.url);thumb(b.dataset.i)}});
 function salvarAtivo(){
 var c=$("ac").value.trim();if(!c){show("Informe o prefixo/código do ativo.");return}
 if(ativos.some(function(a){return a.codigo.toLowerCase()===c.toLowerCase()&&a.id!==EDIT})){show("Já existe um ativo com esse código.");return}
@@ -363,8 +425,8 @@ var e=EDIT?ativo(EDIT):null;
 var h='<div class="card"><div class="t">'+(e?'Editar ativo':'Cadastrar ativo')+'</div><label>Prefixo / Código *</label><input id="ac" placeholder="Ex.: TR-04" value="'+(e?esc(e.codigo):'')+'"><label>Descrição / Modelo</label><input id="ad" placeholder="Ex.: Massey 4291" value="'+(e?esc(e.desc||''):'')+'"><label>Tipo</label><select id="aTipo">'+TIPOS.map(function(t){return'<option'+(e&&e.tipo===t?' selected':'')+'>'+t+'</option>'}).join("")+'</select><label>Nº de série / Chassi (opcional)</label><input id="aSer" value="'+(e?esc(e.serie||''):'')+'"><button class="big" id="asv">'+(e?'Salvar alterações':'Cadastrar ativo')+'</button>'+(e?'<button class="big sec" id="acn">Cancelar edição</button>':'')+'</div>';
 h+='<div class="card"><div class="t">Importar ativos de um arquivo</div><div class="sm">Um ativo por linha: <b>Código; Descrição; Tipo; Série</b>. Aceita .txt e .csv.</div><div class="rw" style="margin-top:8px"><button class="lk" id="aImpB">📥 Escolher arquivo</button><button class="lk" id="aOnl">🔄 Lista online</button><button class="lk" id="aMod">📄 Baixar modelo</button></div><input type="file" id="aImp" accept=".txt,.csv,text/plain,text/csv" hidden></div>';
 h+='<p class="sm">'+ativos.length+' ativo(s) cadastrado(s)</p>';
-ativos.slice().sort(cmp).forEach(function(a){var l=insDe(a),u=ultimo(a),pr=u?u.itens.filter(function(x){return x.status!=="ok"}).length:0;
-h+='<div class="card"><div class="row"><b>'+esc(a.codigo)+'</b><span class="sm">'+esc(a.tipo||"")+'</span></div>'+(a.desc?'<div>'+esc(a.desc)+'</div>':'')+(a.serie?'<div class="sm">Série: '+esc(a.serie)+'</div>':'')+'<div class="sm" style="margin-top:4px">'+l.length+' inspeção(ões)'+(u?' · última em '+fdata(u.dataHora)+(u.horimetro?' · '+esc(u.horimetro)+' h':'')+(pr?' · <b style="color:var(--ko)">'+pr+' item(ns) com atenção/problema</b>':''):'')+'</div><div class="row" style="margin-top:6px"><button class="lk" data-h="'+a.id+'">📋 Histórico</button><button class="lk" data-e="'+a.id+'">✏ Editar</button><button class="del" data-x="'+a.id+'">Excluir</button></div></div>'});
+ativos.slice().sort(cmp).forEach(function(a){var l=insDe(a),u=ultimo(a),ab=pends.filter(function(p){return p.ativoId===a.id&&p.estado==="pendente"}).length;
+h+='<div class="card"><div class="row"><b>'+esc(a.codigo)+'</b><span class="sm">'+esc(a.tipo||"")+'</span></div>'+(a.desc?'<div>'+esc(a.desc)+'</div>':'')+(a.serie?'<div class="sm">Série: '+esc(a.serie)+'</div>':'')+'<div class="sm" style="margin-top:4px">'+l.length+' inspeção(ões)'+(u?' · última em '+fdata(u.dataHora)+(u.horimetro?' · '+esc(u.horimetro)+' h':'')+(ab?' · <b style="color:var(--ko)">'+ab+' pendência(s) aberta(s)</b>':''):'')+'</div><div class="row" style="margin-top:6px"><button class="lk" data-h="'+a.id+'">📋 Histórico</button><button class="lk" data-e="'+a.id+'">✏ Editar</button><button class="del" data-x="'+a.id+'">Excluir</button></div></div>'});
 var v=$("vA");v.innerHTML=h;
 $("asv").onclick=salvarAtivo;
 $("aImpB").onclick=function(){$("aImp").click()};
@@ -375,20 +437,22 @@ if($("acn"))$("acn").onclick=function(){EDIT=null;renderA()};
 v.querySelectorAll("[data-h]").forEach(function(b){b.onclick=function(){FA=b.dataset.h;tab("H")}});
 v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){EDIT=b.dataset.e;renderA();window.scrollTo(0,0)}});
 v.querySelectorAll("[data-x]").forEach(function(b){b.onclick=function(){var a=ativo(b.dataset.x),n=insDe(a).length;if(confirm('Excluir o ativo "'+a.codigo+'"?'+(n?'\nAs '+n+' inspeção(ões) continuam no histórico geral.':''))){if(FA===a.id)FA="";saveAt(ativos.filter(function(x){return x.id!==a.id}));renderA()}}})}
-function tab(n){["N","A","H"].forEach(function(k){$("v"+k).hidden=n!==k;$("t"+k).classList.toggle("on",n===k)});if(n==="N"){if(NSEM!==!ativos.length)renderN();else refreshSel()}if(n==="A")renderA();if(n==="H")renderH();window.scrollTo(0,0)}
+function tab(n){["N","A","P","H"].forEach(function(k){$("v"+k).hidden=n!==k;$("t"+k).classList.toggle("on",n===k)});if(n==="N"){if(NSEM!==!ativos.length)renderN();else refreshSel()}if(n==="A")renderA();if(n==="P")renderP();if(n==="H")renderH();window.scrollTo(0,0)}
 document.getElementById("tN").onclick=function(){tab("N")};
 document.getElementById("tA").onclick=function(){EDIT=null;tab("A")};
+document.getElementById("tP").onclick=function(){tab("P")};
 document.getElementById("tH").onclick=function(){tab("H")};
 var vn=document.getElementById("vN");
 vn.addEventListener("change",function(e){var t=e.target;if(!(t.classList.contains("pf")||t.classList.contains("pf2")))return;var i=t.dataset.i,fs=Array.prototype.slice.call(t.files);t.value="";addFiles(i,fs)});
 vn.addEventListener("click",function(e){var p=e.target.closest(".pb");if(p){if(p.dataset.a!==undefined){vn.querySelector('.pf2[data-i="'+p.dataset.a+'"]').click();return}var i=p.dataset.c;abrirCam(i,vn.querySelector('.pf[data-i="'+i+'"]'));return}var b=e.target.closest(".rm");if(b){var a=anx[b.dataset.i].splice(+b.dataset.k,1)[0];if(a&&a.url)URL.revokeObjectURL(a.url);thumb(b.dataset.i)}});
-function fim(){renderN();document.getElementById("cnt").textContent=load().length}
+function fim(){renderN();document.getElementById("cnt").textContent=load().length;updBadges()}
 function boot(){
 var cods={};ativos.forEach(function(a){cods[a.codigo.toLowerCase()]=a});var ch=false;
 memo.forEach(function(r){if(!r.ativoId){var k=String(r.trator||"").trim();if(!k)return;var a=cods[k.toLowerCase()];if(!a){a={id:"a"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),codigo:k,desc:"",tipo:"Trator",serie:""};ativos.push(a);cods[k.toLowerCase()]=a}r.ativoId=a.id;ch=true}});
 if(ch){save(memo);saveAt(ativos)}
+if(!pends){pends=[];memo.slice().sort(function(a,b){return(a.dataHora||"")<(b.dataHora||"")?-1:1}).forEach(function(r){aplicarInsp(r,pends)});save(memo);savePend()}
 fim()}
-try{var q=indexedDB.open("trator",2);q.onupgradeneeded=function(){var d=q.result;if(!d.objectStoreNames.contains("s"))d.createObjectStore("s");if(!d.objectStoreNames.contains("anexos"))d.createObjectStore("anexos")};q.onerror=function(){memo=migrar();boot()};q.onsuccess=function(){db=q.result;var t=db.transaction("s"),st=t.objectStore("s"),g=st.get("all"),g2=st.get("ativos");t.oncomplete=function(){memo=g.result||migrar();ativos=g2.result||[];boot()};t.onerror=function(){memo=migrar();boot()}}}catch(e){memo=migrar();boot()}
+try{var q=indexedDB.open("trator",2);q.onupgradeneeded=function(){var d=q.result;if(!d.objectStoreNames.contains("s"))d.createObjectStore("s");if(!d.objectStoreNames.contains("anexos"))d.createObjectStore("anexos")};q.onerror=function(){memo=migrar();boot()};q.onsuccess=function(){db=q.result;var t=db.transaction("s"),st=t.objectStore("s"),g=st.get("all"),g2=st.get("ativos"),g3=st.get("pend");t.oncomplete=function(){memo=g.result||migrar();ativos=g2.result||[];pends=g3.result||null;boot()};t.onerror=function(){memo=migrar();boot()}}}catch(e){memo=migrar();boot()}
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist()}
 </script>

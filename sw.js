@@ -1,4 +1,4 @@
-var V="trator-v8";
+var V="trator-v9";
 var LOCAL=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png"];
 var CDN="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 self.addEventListener("install",function(e){
