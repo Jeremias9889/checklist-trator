@@ -1,4 +1,4 @@
-var V="trator-v9";
+var V="trator-v10";
 var LOCAL=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png"];
 var CDN="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 self.addEventListener("install",function(e){
@@ -22,7 +22,7 @@ self.addEventListener("fetch",function(e){
       var net=fetch(e.request).then(function(res){
         if(res&&(res.ok||res.type==="opaque"))c.put(e.request,res.clone());
         return res;
-      }).catch(function(){return hit||c.match("./index.html")});
+      }).catch(function(){return hit||(e.request.mode==="navigate"?c.match("./index.html"):Response.error())});
       return hit||net;
     });
   }));
