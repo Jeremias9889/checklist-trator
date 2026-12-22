@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#1565c0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=16">
+<link rel="apple-touch-icon" href="icon-192.png?v=16">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f3f7fd;--card:#fff;--tx:#0d1b2e;--mut:#5a6b82;--bd:#d3e0f2;--pri:#1565c0;--ok:#2e7d32;--at:#e0a100;--ko:#c62828;--onp:#fff}
@@ -122,6 +122,8 @@ details summary{cursor:pointer;margin-top:4px}
 .opts button{white-space:nowrap}
 .opts:has(.na) button{font-size:12px;padding:12px 0}
 .opts .na.sel{background:var(--na);border-color:var(--na);color:#fff}
+.rod{text-align:right;font-size:12px;color:var(--mut);padding:16px 4px 8px}
+.verp{position:absolute;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -135,8 +137,9 @@ details summary{cursor:pointer;margin-top:4px}
 <section id="vA" hidden></section>
 <section id="vP" hidden></section>
 <section id="vH" hidden></section>
+<div class="rod"><span class="ver"></span></div>
 </main>
-<div id="perf" hidden><div class="pbox"><div style="font-size:52px">🚜</div><h2 style="margin:6px 0">Checklist do Trator</h2><p class="sm">Escolha o seu acesso</p><button class="pcard" data-pf="op"><span class="pi">👷</span><b>Operador</b><span>Fazer a inspeção do equipamento</span></button><button class="pcard" data-pf="mec"><span class="pi">🔧</span><b>Mecânico</b><span>Ativos, pendências e histórico</span></button><button class="lk" id="perfX" hidden style="margin-top:14px">Cancelar</button></div></div>
+<div id="perf" hidden><div class="ver verp"></div><div class="pbox"><div style="font-size:52px">🚜</div><h2 style="margin:6px 0">Checklist do Trator</h2><p class="sm">Escolha o seu acesso</p><button class="pcard" data-pf="op"><span class="pi">👷</span><b>Operador</b><span>Fazer a inspeção do equipamento</span></button><button class="pcard" data-pf="mec"><span class="pi">🔧</span><b>Mecânico</b><span>Ativos, pendências e histórico</span></button><button class="lk" id="perfX" hidden style="margin-top:14px">Cancelar</button></div></div>
 <div id="det" hidden><div class="dbar"><button id="dX" class="dback">← Voltar</button><span id="dT"></span></div><div id="dB"></div></div>
 <div id="vw" hidden><div class="vbar"><button id="vwX" aria-label="Fechar">✕</button><span id="vwT"></span><button id="vwSh" aria-label="Compartilhar">↗</button><button id="vwD" aria-label="Baixar">⬇</button><button id="vwF" aria-label="Tela cheia">⛶</button></div><div id="vwS"></div><button id="vwP" class="vnav l" aria-label="Anterior">‹</button><button id="vwNx" class="vnav r" aria-label="Próximo">›</button><div id="vwC"></div></div>
 <div id="cam" hidden><video id="camV" playsinline autoplay muted></video><div id="camM" hidden></div><img id="camI" alt="Foto tirada" hidden><div id="camF"></div></div>
@@ -542,6 +545,7 @@ if(ch){save(memo);saveAt(ativos)}
 if(!pends){pends=[];memo.slice().sort(function(a,b){return(a.dataHora||"")<(b.dataHora||"")?-1:1}).forEach(function(r){aplicarInsp(r,pends)});save(memo);savePend()}
 fim()}
 try{var q=indexedDB.open("trator",2);q.onupgradeneeded=function(){var d=q.result;if(!d.objectStoreNames.contains("s"))d.createObjectStore("s");if(!d.objectStoreNames.contains("anexos"))d.createObjectStore("anexos")};q.onerror=function(){memo=migrar();boot()};q.onsuccess=function(){db=q.result;var t=db.transaction("s"),st=t.objectStore("s"),g=st.get("all"),g2=st.get("ativos"),g3=st.get("pend");t.oncomplete=function(){memo=g.result||migrar();ativos=g2.result||[];pends=g3.result||null;boot()};t.onerror=function(){memo=migrar();boot()}}}catch(e){memo=migrar();boot()}
+var VERSAO="v0.16";document.querySelectorAll(".ver").forEach(function(e){e.textContent=VERSAO});
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist()}
 </script>
