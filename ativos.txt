@@ -1,7 +1,7 @@
 ﻿# Modelo de importação de ativos
 # Um ativo por linha, campos separados por ponto e vírgula (;)
 # Ordem: Propriedade; Código; Descrição; Tipo; Série
-# Tipos: Trator, Carregadeira, Retro, Moto, Carro, Empilhadeira, Implemento
+# Tipos: Trator, Carregadeira, Retro, Moto, Carro, Ônibus, Implemento
 # Só Propriedade e Código são obrigatórios. Linhas iniciadas por # são ignoradas.
 Propriedade;Código;Descrição;Tipo;Série
 #Agf
@@ -19,6 +19,13 @@ Fazenda Agrícola Fukugauti;Tr-32;John Deere 5090E;Trator;000xxx
 Fazenda Agrícola Fukugauti;Yale 01;Yale 050vx;Empilhadeira;000xxx
 Fazenda Agrícola Fukugauti;Yale 02;Yale 050vx;Empilhadeira;000xxx
 Fazenda Agrícola Fukugauti;Strada 04;Strada TYZ51;Carro;000xxx
+Fazenda Agrícola Fukugauti;ON-03;Ônibus Ibiai;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-04;Ônibus Barra;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-05;Ônibus Jequitai;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-06;Ônibus Reserva;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-07;Ônibus Reserva;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-08;Ônibus Reserva;Ônibus;000xxx
+Fazenda Agrícola Fukugauti;ON-09;Ônibus Reserva;Ônibus;000xxx
 
 #Ouro verde
 Fazenda Santa Rita;OV-01;John Deere 5060E;Trator;000xxx
