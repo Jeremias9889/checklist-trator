@@ -1,0 +1,27 @@
+﻿# Modelo de importação de ativos
+# Um ativo por linha, campos separados por ponto e vírgula (;)
+# Ordem: Propriedade; Código; Descrição; Tipo; Série
+# Tipos: Trator, Carregadeira, Retro, Moto, Carro, Empilhadeira, Implemento
+# Só Propriedade e Código são obrigatórios. Linhas iniciadas por # são ignoradas.
+Propriedade;Código;Descrição;Tipo;Série
+#Agf
+Fazenda Agrícola Fukugauti;Tr-21;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-22;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-23;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-24;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-26;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-27;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-28;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-29;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-30;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-31;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Tr-32;John Deere 5090E;Trator;000xxx
+Fazenda Agrícola Fukugauti;Yale 01;Yale 050vx;Empilhadeira;000xxx
+Fazenda Agrícola Fukugauti;Yale 02;Yale 050vx;Empilhadeira;000xxx
+Fazenda Agrícola Fukugauti;Strada 04;Strada TYZ51;Carro;000xxx
+
+#Ouro verde
+Fazenda Santa Rita;OV-01;John Deere 5060E;Trator;000xxx
+Fazenda Santa Rita;OV-02;John Deere 5060E;Trator;000xxx
+Fazenda Santa Rita;OV-03;John Deere 5060E;Trator;000xxx
+Fazenda Santa Rita;OV-04;John Deere 5060E;Trator;000xxx
